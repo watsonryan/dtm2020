@@ -1,84 +1,43 @@
+/**
+ * @file dtm2020_operational.hpp
+ * @brief Legacy operational evaluator and coefficient layout for CGS applications.
+ * @author Watson
+ */
 #pragma once
-
-// Author: Watson
-// Purpose: Public API for DTM2020 operational model evaluation.
 
 #include <array>
 #include <filesystem>
-#include <string>
-#include <string_view>
+#include <optional>
 
+#include "dtm2020/error.hpp"
+#include "dtm2020/output.hpp"
 #include "dtm2020/result.hpp"
 
 namespace dtm2020 {
-
-/**
- * @brief Error categories returned by model loading and evaluation.
- */
-enum class ErrorCode {
-  kNone,
-  kFileOpenFailed,
-  kFileParseFailed,
-  kInvalidInput,
-};
-
-/**
- * @brief Error payload with machine-readable code and human-readable message.
- */
-struct Error {
-  ErrorCode code{ErrorCode::kNone};
-  std::string message{};
-  std::string detail{};
-  std::string location{};
-};
-
-/**
- * @brief Convert ErrorCode to a stable string token.
- */
-[[nodiscard]] std::string_view ToString(ErrorCode code);
-
-/**
- * @brief Build a consistently formatted single-line error message.
- */
-[[nodiscard]] std::string FormatError(const Error& error);
-
-/**
- * @brief Helper for constructing rich Error payloads.
- */
-[[nodiscard]] Error MakeError(ErrorCode code,
-                              std::string message,
-                              std::string detail = {},
-                              std::string location = {});
+namespace detail { struct ProfileData; }
 
 /**
  * @brief Inputs for the operational DTM2020 model (F10.7/Kp forcing).
  */
 struct OperationalInputs {
+  /// @brief Altitude in km, greater than 120. The documented upper limit is 1,500 km.
   double altitude_km{};
+  /// @brief Geographic latitude in degrees, from −90 to +90 inclusive.
   double latitude_deg{};
+  /// @brief East longitude in degrees, wrapped to one revolution.
   double longitude_deg{};
+  /// @brief Local solar time in hours, wrapped to one day.
   double local_time_h{};
+  /// @brief Fractional day of year in [1, 366].
   double day_of_year{};
+  /// @brief Positive daily F10.7 flux in solar flux units at t − 24 h.
   double f107{};
+  /// @brief Positive trailing 81-day mean F10.7 flux in solar flux units at t.
   double f107m{};
+  /// @brief Kp in [0, 9] at t − 3 h. Interpolate ap before converting it to Kp.
   double kp_delayed_3h{};
+  /// @brief Mean Kp in [0, 9] over the preceding 24 hours.
   double kp_mean_24h{};
-};
-
-/**
- * @brief Thermospheric outputs returned by DTM2020.
- */
-struct Outputs {
-  double temperature_k{};
-  double exospheric_temp_k{};
-  double density_g_cm3{};
-  double mean_mol_mass_g{};
-  double d_h_g_cm3{};
-  double d_he_g_cm3{};
-  double d_o_g_cm3{};
-  double d_n2_g_cm3{};
-  double d_o2_g_cm3{};
-  double d_n_g_cm3{};
 };
 
 /**
@@ -90,6 +49,7 @@ class Dtm2020Operational {
    * @brief Loader options that control behavioral compatibility.
    */
   struct Options {
+    /// @brief Attenuate selected N₂ terms between 120 and 150 km for MCM compatibility.
     bool emulate_mcm_transition{true};
   };
 
@@ -114,37 +74,65 @@ class Dtm2020Operational {
   /**
    * @brief Evaluate the model for one geophysical state vector.
    * @param in Operational model inputs.
-   * @return Outputs on success, or an Error when inputs are invalid or evaluation fails.
+   * @return Temperatures in kelvin and mass densities in g/cm³, or an input or numerical error.
    */
   [[nodiscard]] Result<Outputs, Error> Evaluate(const OperationalInputs& in) const;
 
   /**
    * @brief Estimate 1-sigma density uncertainty in percent for the given inputs.
    * @param in Operational model inputs.
-   * @return Estimated uncertainty percentage.
+   * @note This raw path assumes valid inputs. Use OperationalModel::density_uncertainty_percent
+   *       for domain checks and rejection of negative estimates.
+   * @return Raw empirical estimate. Check for negative or nonfinite values before use.
    */
   float DensityUncertaintyPercent(const OperationalInputs& in) const;
 
+  /**
+   * @brief Coefficient series indexed from one to match the Fortran table.
+   *
+   * Element zero is unused. Entries beyond the declared row count are zero-filled.
+   */
   struct Coefficients {
-    static constexpr int kNlatm = 96;
-    // 1-based coefficient layout; index 0 is intentionally unused for Fortran parity.
-    std::array<float, kNlatm + 1> tt{};
-    std::array<float, kNlatm + 1> h{};
-    std::array<float, kNlatm + 1> he{};
-    std::array<float, kNlatm + 1> o{};
-    std::array<float, kNlatm + 1> az2{};
-    std::array<float, kNlatm + 1> o2{};
-    std::array<float, kNlatm + 1> az{};
-    std::array<float, kNlatm + 1> t0{};
-    std::array<float, kNlatm + 1> tp{};
+    static constexpr int kNlatm = 96;    ///< Maximum number of coefficient records.
+    std::array<float, kNlatm + 1> tt{};  ///< Exospheric temperature.
+    std::array<float, kNlatm + 1> h{};   ///< Atomic hydrogen.
+    std::array<float, kNlatm + 1> he{};  ///< Helium.
+    std::array<float, kNlatm + 1> o{};   ///< Atomic oxygen.
+    std::array<float, kNlatm + 1> az2{}; ///< Molecular nitrogen.
+    std::array<float, kNlatm + 1> o2{};  ///< Molecular oxygen.
+    std::array<float, kNlatm + 1> az{};  ///< Atomic nitrogen.
+    std::array<float, kNlatm + 1> t0{};  ///< Temperature at 120 km.
+    std::array<float, kNlatm + 1> tp{};  ///< Vertical temperature gradient at 120 km.
   };
 
  private:
+  /// @brief Share the legacy evaluation path with the checked operational API.
+  friend class OperationalModel;
+  /**
+   * @brief Check the domain of the supplied operational drivers.
+   * @param in Complete operational query before conversion to model precision.
+   * @return The first input error, or an empty optional on success.
+   */
+  static std::optional<Error> ValidateInputs(const OperationalInputs& in);
+
+  /**
+   * @brief Evaluate a point and optionally retain the vertical boundary conditions.
+   * @param[in] in Complete operational state.
+   * @param[out] profile Optional profile storage. Pass null for a scalar-only evaluation.
+   * @return CGS outputs or a validation or numerical error. Use the profile only on success.
+   */
+  Result<Outputs, Error> EvaluateImpl(const OperationalInputs& in, detail::ProfileData* profile) const;
+
+  /**
+   * @brief Construct an operational evaluator from the validated table.
+   * @param coeffs Parsed operational coefficient series.
+   * @param options Transition policy to apply to every evaluation.
+   */
   explicit Dtm2020Operational(Coefficients coeffs, Options options)
       : coeffs_(coeffs), options_(options) {}
 
-  Coefficients coeffs_{};
-  Options options_{};
+  Coefficients coeffs_{}; ///< Model coefficients retained for subsequent evaluations.
+  Options options_{};     ///< Low-altitude compatibility policy.
 };
 
 }  // namespace dtm2020

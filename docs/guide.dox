@@ -1,0 +1,48 @@
+/**
+ * @file guide.dox
+ * @brief Entry points, weather conventions and worked example for the DTM2020 library.
+ * @author Watson
+ */
+
+/**
+ * @mainpage DTM2020 for C++23
+ *
+ * Compute the temperature, total density and composition of the thermosphere at one
+ * location and time. Supply a matching coefficient table and prepare the weather
+ * drivers before calling the model. The tables are distributed separately.
+ *
+ * @section choose Choose a model
+ *
+ * - @ref dtm2020::OperationalModel uses F10.7 at t − 24 h, the trailing 81-day mean at t,
+ *   Kp at t − 3 h and the mean Kp over the previous 24 hours.
+ * - @ref dtm2020::ResearchModel uses rescaled F30 and @ref dtm2020::Ap60History.
+ *   @ref dtm2020::Ap60History::from_hourly takes 24 hourly observations, newest first.
+ *   Request the `research` component when using this optional model.
+ *
+ * @section integrate Link the installed library
+ *
+ * @code{.cmake}
+ * find_package(dtm2020 CONFIG REQUIRED)
+ * target_link_libraries(my_application PRIVATE dtm2020::dtm2020)
+ * @endcode
+ *
+ * @section sample Evaluate a point
+ *
+ * Run this example with the path to `DTM_2020_F107_Kp.dat` as its only argument.
+ *
+ * @include sample.cpp
+ *
+ * @section sweep Evaluate more points
+ *
+ * Use @ref dtm2020::OperationalModel::evaluate_batch or
+ * @ref dtm2020::ResearchModel::evaluate_batch when the position, time or drivers change.
+ * @ref dtm2020::BatchError gives the length of the completed prefix on failure.
+ * When only altitude changes, prepare a @ref dtm2020::Profile once and reuse it.
+ *
+ * @section units Read the result
+ *
+ * @ref dtm2020::Sample reports temperature in kelvin and mass density in kg/m³.
+ * @ref dtm2020::Sample::legacy provides the original @ref dtm2020::Outputs in CGS.
+ * The legacy field @ref dtm2020::Outputs::mean_mol_mass_g holds a dimensionless ratio.
+ * Use @ref dtm2020::Sample::mean_particle_mass_kg for mass per particle.
+ */

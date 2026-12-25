@@ -1,0 +1,11 @@
+{
+  "revision": "a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0",
+  "sha256": {
+    "data/DTM_2020_F107_Kp.dat": "c08f7ca61a3521a736a857850bd6cacd169f9302c356dc8523608b1a1d941588",
+    "data/DTM_2020_F30_ap60.dat": "cbe191b322146e2b01f04fda80c09f66a373ff0916add9738c92c7b409263a9b",
+    "src/libswamif/dtm2020_F107_Kp-subr_MCM.f90": "1b109af61c85b90177d028e89fa0a6ba1c7208fb6e0f50fb1a793062a1e2f208",
+    "src/libswamif/dtm2020_sigma_function.f90": "e4a0b3404269b6e4fccf7c9145ad2f0e447a65cb872451c50ec0a62665611ce3",
+    "src/dtm2020/dtm2020_F107_Kp-subr.f90": "18d7b736071802d6f7cdf65d1ae6c8b5e7f0dfca8f163390abc035f14db5ae72",
+    "src/dtm2020/dtm2020_F30_Hp-subr.f90": "83da01bb4f1c55de75a2d8fb031788205288dedcc520c6dc862057f2bdcee653"
+  }
+}

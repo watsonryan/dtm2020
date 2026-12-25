@@ -1,3 +1,7 @@
+## @file .gitignore
+# @brief Exclude local build products, caches and external model tables.
+# @author Watson
+
 build/
 .DS_Store
 
@@ -24,3 +28,8 @@ install_manifest.txt
 .idea/
 *.swp
 *.swo
+
+# Local reference data and Python validation caches
+DTM_2020_F107_Kp.dat
+DTM_2020_F30_ap60.dat
+__pycache__/

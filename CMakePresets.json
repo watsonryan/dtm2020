@@ -62,7 +62,8 @@
       "hidden": true,
       "inherits": ["base-release"],
       "cacheVariables": {
-        "DTM2020_ENABLE_PROFILE": "ON"
+        "DTM2020_ENABLE_PROFILE": "ON",
+        "DTM2020_BUILD_BENCHMARKS": "ON"
       }
     },
 
@@ -81,6 +82,10 @@
     {
       "name": "macos-ubsan",
       "inherits": ["base-ubsan"]
+    },
+    {
+      "name": "macos-tsan",
+      "inherits": ["base-tsan"]
     },
     {
       "name": "macos-profile",
@@ -122,7 +127,8 @@
     },
     {
       "name": "windows-asan",
-      "inherits": ["base-asan"]
+      "inherits": ["base-asan"],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
     },
     {
       "name": "windows-profile",
@@ -134,6 +140,7 @@
     { "name": "macos-release", "configurePreset": "macos-release" },
     { "name": "macos-asan", "configurePreset": "macos-asan" },
     { "name": "macos-ubsan", "configurePreset": "macos-ubsan" },
+    { "name": "macos-tsan", "configurePreset": "macos-tsan" },
     { "name": "macos-profile", "configurePreset": "macos-profile" },
 
     { "name": "linux-debug", "configurePreset": "linux-debug" },
@@ -150,15 +157,19 @@
   ],
   "testPresets": [
     { "name": "macos-debug", "configurePreset": "macos-debug" },
+    { "name": "macos-release", "configurePreset": "macos-release" },
     { "name": "macos-asan", "configurePreset": "macos-asan" },
     { "name": "macos-ubsan", "configurePreset": "macos-ubsan" },
+    { "name": "macos-tsan", "configurePreset": "macos-tsan" },
 
     { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "linux-asan", "configurePreset": "linux-asan" },
     { "name": "linux-ubsan", "configurePreset": "linux-ubsan" },
     { "name": "linux-tsan", "configurePreset": "linux-tsan" },
 
     { "name": "windows-debug", "configurePreset": "windows-debug" },
+    { "name": "windows-release", "configurePreset": "windows-release" },
     { "name": "windows-asan", "configurePreset": "windows-asan" }
   ]
 }

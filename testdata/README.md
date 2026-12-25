@@ -1,29 +1,12 @@
-# Golden Test Data
+# Test fixtures
 
-Author: Watson
+| File | Purpose |
+|---|---|
+| `operational_regression_coeff.dat` | Synthetic coefficients with a molecular nitrogen harmonic sensitive to the MCM transition |
+| `operational_regression_vectors.csv` | 256 frozen outputs for the synthetic table |
+| `research_synthetic_coeff.dat` | Synthetic hydrogen response used to isolate cumulative activity damping |
+| `operational_vectors.csv` | 36 operational vectors from MCM. Requires the matching external F10.7/Kp table to evaluate. |
 
-`operational_vectors.csv` should contain parity vectors generated from the canonical Fortran implementation.
+The first nine CSV fields specify altitude, latitude, longitude, local hour, day of year, daily and mean flux and both Kp inputs. The remaining ten fields are the two temperatures, total density, relative mass and six species mass densities in legacy order. See the header rows for exact names, [model notes](../docs/model_notes.md) for units and [numerical conventions](../docs/numerical_fidelity.md) for tolerances.
 
-Expected CSV columns:
-
-- altitude_km
-- latitude_deg
-- longitude_deg
-- local_time_h
-- day_of_year
-- f107
-- f107m
-- kp_delayed_3h
-- kp_mean_24h
-- temperature_k
-- exospheric_temp_k
-- density_g_cm3
-- mean_mol_mass_g
-- d_h_g_cm3
-- d_he_g_cm3
-- d_o_g_cm3
-- d_n2_g_cm3
-- d_o2_g_cm3
-- d_n_g_cm3
-
-Tolerance policy is implemented in `tests/operational_golden_test.cpp`.
+Keep authorized model tables outside version control. The two reference tests accept an explicit path as their first argument, followed in precedence by the CMake file option and the default table name here. A missing explicit file is an error. [Fortran regeneration](../docs/validation.md) writes to the build tree by default.

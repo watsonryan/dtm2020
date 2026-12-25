@@ -1,82 +1,38 @@
-// Author: Watson
-// Purpose: Verify thread-safe concurrent Evaluate calls on shared model instances.
-
+/**
+ * @file thread_safety_smoke_test.cpp
+ * @brief Compare serial and concurrent reads from one legacy operational model.
+ * @author Watson
+ */
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <iomanip>
 #include <thread>
 #include <vector>
 
 #include "dtm2020/dtm2020_operational.hpp"
 
+/// @brief Compare concurrent operational evaluations with a serial baseline.
 namespace {
 
-bool WriteSyntheticCoeffFile(const std::filesystem::path& file_path) {
-  std::ofstream out(file_path);
-  if (!out.is_open()) {
-    return false;
-  }
-
-  out << "Synthetic DTM coefficients for thread-safety smoke test\n";
-  out << "96\n";
-
-  for (int i = 1; i <= 96; ++i) {
-    float tt = 0.0F;
-    float h = 0.0F;
-    float he = 0.0F;
-    float o = 0.0F;
-    float az2 = 0.0F;
-    float o2 = 0.0F;
-    float az = 0.0F;
-    float t0 = 0.0F;
-    float tp = 0.0F;
-
-    if (i == 1) {
-      tt = 1000.0F;
-      h = 2.0e11F;
-      he = 1.0e11F;
-      o = 3.0e11F;
-      az2 = 5.0e10F;
-      o2 = 4.0e10F;
-      az = 2.0e10F;
-      t0 = 500.0F;
-      tp = 100.0F;
-    }
-    if (i == 21) {
-      az2 = 2.0F;
-    }
-
-    out << std::setw(4) << i << " " << std::uppercase << std::scientific << std::setprecision(6)
-        << tt << " " << 0.0F << " "
-        << h << " " << 0.0F << " "
-        << he << " " << 0.0F << " "
-        << o << " " << 0.0F << " "
-        << az2 << " " << 0.0F << " "
-        << o2 << " " << 0.0F << " "
-        << az << " " << 0.0F << " "
-        << t0 << " " << 0.0F << " "
-        << tp << " " << 0.0F << "\n";
-  }
-
-  return true;
-}
-
+/// @brief Compare results using a relative tolerance with an absolute floor.
+/// @param a Concurrent result.
+/// @param b Serial baseline.
+/// @return True within a relative difference of 1e-12 or an absolute difference of 1e-20.
 bool NearlyEqual(double a, double b) {
   const double diff = std::abs(a - b);
   const double scale = std::max(std::abs(a), std::abs(b));
   return diff <= std::max(1e-20, 1e-12 * scale);
 }
 
-}  // namespace
+} // namespace
 
+/// @brief Distribute 1,024 queries across workers and compare both temperatures and density.
+/// @return Zero if all evaluations succeed and agree with the serial baseline.
 int main() {
-  const auto coeff_file = std::filesystem::temp_directory_path() / "dtm2020_coeff_thread_smoke.dat";
-  if (!WriteSyntheticCoeffFile(coeff_file)) {
-    return EXIT_FAILURE;
-  }
+  const auto coeff_file =
+      std::filesystem::path(DTM2020_SOURCE_DIR) / "testdata/operational_regression_coeff.dat";
 
   auto model = dtm2020::Dtm2020Operational::LoadFromFile(coeff_file);
   if (!model) {
@@ -110,7 +66,7 @@ int main() {
   }
 
   std::atomic<bool> ok{true};
-  const unsigned hw = std::max(2U, std::thread::hardware_concurrency());
+  const unsigned hw = std::clamp(std::thread::hardware_concurrency(), 2U, 16U);
   std::vector<std::thread> workers;
   workers.reserve(hw);
   for (unsigned tid = 0; tid < hw; ++tid) {

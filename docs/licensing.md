@@ -1,12 +1,9 @@
-# Licensing
+# Licensing and release review
 
-Author: Watson
+The existing [repository notice](../LICENSE) states GPL version 3 and links to the GNU license text. This modernization leaves that notice unchanged. The installed package includes it and the [provenance notice](../THIRD_PARTY_NOTICES.md).
 
-Code license: GPL-3.0 (GNU General Public License v3.0).
+The implementation follows SWAMI MCM routines. The [upstream license at the reference revision](https://github.com/swami-h2020-eu/mcm/blob/a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0/LICENSE) contains restrictions on use, copying, modification and dissemination, including supporting data. The repository notice alone cannot establish the necessary permissions.
 
-The source code in this repository is licensed under GPL-3.0.
-See `LICENSE` at the repository root.
+Before release, confirm the rights for the C++ translation, intended uses, redistribution terms and required notices with the rights holders. Include reference-derived fixtures and the temporary adaptations used by the [Fortran harness](validation.md) in that review. Determine the appropriate complete license materials for a distribution once the terms are established.
 
-Data/provenance note:
-Coefficient/data artifacts may have their own upstream terms.
-Confirm upstream terms before redistributing non-code model/data files.
+Model coefficient tables and the upstream source tree remain external. The offline synthetic coefficients are for software tests only.

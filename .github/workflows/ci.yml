@@ -1,36 +1,89 @@
-name: ci
+## @file ci.yml
+# @brief Verify the C++23 library, downstream consumers and Doxygen reference.
+# @author Watson
+
+name: C++23
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build-test:
-    runs-on: ubuntu-latest
+  documentation:
+    runs-on: ubuntu-26.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check file headers and Doxygen reference
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen
+          doxygen --version
+          cmake -P cmake/check_documentation.cmake
 
-      - name: Configure (Debug)
-        run: cmake --preset linux-debug
+  unix:
+    name: ${{ matrix.compiler }} / ${{ matrix.preset }} / research ${{ matrix.research }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-26.04, compiler: g++,     preset: linux-debug,   research: "ON" }
+          - { os: ubuntu-26.04, compiler: g++,     preset: linux-release, research: "ON" }
+          - { os: ubuntu-26.04, compiler: clang++, preset: linux-release, research: "OFF", shared: "ON" }
+          - { os: ubuntu-26.04, compiler: clang++, preset: linux-release, research: "ON" }
+          - { os: ubuntu-26.04, compiler: clang++, preset: linux-asan,    research: "ON" }
+          - { os: ubuntu-26.04, compiler: clang++, preset: linux-ubsan,   research: "ON" }
+          - { os: macos-latest, compiler: clang++, preset: macos-debug,   research: "OFF" }
+          - { os: macos-latest, compiler: clang++, preset: macos-release, research: "ON", shared: "ON" }
+          - { os: macos-latest, compiler: clang++, preset: macos-tsan,    research: "ON" }
+    env:
+      CXX: ${{ matrix.compiler }}
+      PRESET: ${{ matrix.preset }}
+      RESEARCH: ${{ matrix.research }}
+      SHARED: ${{ matrix.shared || 'OFF' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify a clean archive without downloading dependencies
+        run: |
+          mkdir "$RUNNER_TEMP/source"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"
+          cmake --preset "$PRESET" -B "$RUNNER_TEMP/dtm" \
+            -DBUILD_SHARED_LIBS="$SHARED" -DDTM2020_ENABLE_RESEARCH="$RESEARCH" -DDTM2020_BUILD_BENCHMARKS=ON
+          cmake --build "$RUNNER_TEMP/dtm" --parallel 3
+          ctest --test-dir "$RUNNER_TEMP/dtm" --output-on-failure --no-tests=error
+      - name: Verify validation tooling and required-data failure
+        if: matrix.preset == 'linux-release' && matrix.compiler == 'g++'
+        run: |
+          python3 -B -m unittest discover -s validation
+          if cmake -S . -B "$RUNNER_TEMP/no-data" -DDTM2020_REQUIRE_REFERENCE_DATA=ON \
+            -DDTM2020_OPERATIONAL_COEFF_FILE="$RUNNER_TEMP/missing.dat" > "$RUNNER_TEMP/required.log" 2>&1; then
+            echo "Configuration unexpectedly accepted missing reference data"
+            exit 1
+          fi
+          grep DTM2020_OPERATIONAL_COEFF_FILE "$RUNNER_TEMP/required.log"
 
-      - name: Build (Debug)
-        run: cmake --build --preset linux-debug -j
-
-      - name: Test (Debug)
-        run: ctest --preset linux-debug --output-on-failure
-
-      - name: Configure (ASan)
-        run: cmake --preset linux-asan
-
-      - name: Build (ASan)
-        run: cmake --build --preset linux-asan -j
-
-      - name: Test (ASan)
-        run: ctest --preset linux-asan --output-on-failure
-
-      - name: Install/package smoke
-        env:
-          DTM2020_INSTALL_PREFIX: ${{ runner.temp }}/dtm2020-install
-        run: tools/validate_package_install.sh
+  windows:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { config: Debug, shared: "OFF" }
+          - { config: Release, shared: "ON" }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DDTM2020_BUILD_BENCHMARKS=ON
+      - run: cmake --build build --config ${{ matrix.config }} --parallel 3
+      - run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure --no-tests=error

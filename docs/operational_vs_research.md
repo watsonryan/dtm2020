@@ -1,94 +1,64 @@
-# Operational vs Research Implementations
+# Choosing a model and migrating existing code
 
-Author: Watson
+Use the operational model with daily F10.7 and three-hourly Kp. The research path needs a different coefficient file, a rescaled F30 series and hourly ap60 observations. Do not substitute one model's drivers for the other. See [model notes](model_notes.md) for the time convention.
 
-This document compares the two model paths implemented in this repo:
-- `Dtm2020Operational` (F10.7/Kp forcing)
-- `Dtm2020Research` (F30/ap60 forcing)
+## Research example
 
-## 1) Public API and inputs
+The build enables research by default. The exported target defines `DTM2020_ENABLE_RESEARCH` when available. Requiring the `research` component in CMake catches an incompatible installation at configuration time.
 
-Operational API:
-- header: `include/dtm2020/dtm2020_operational.hpp`
-- input type: `OperationalInputs`
-- forcing fields: `f107`, `f107m`, `kp_delayed_3h`, `kp_mean_24h`
-- extra API: `DensityUncertaintyPercent(...)`
+```cpp
+#include <dtm2020/dtm2020.hpp>
+#include <array>
+#include <iostream>
 
-Research API:
-- header: `include/dtm2020/dtm2020_research.hpp`
-- input type: `ResearchInputs`
-- forcing fields: `f30`, `f30m`, `ap60[10]`
-- no sigma/uncertainty helper in this class
+int main() {
+  auto model = dtm2020::ResearchModel::load("DTM_2020_F30_ap60.dat");
+  if (!model) {
+    std::cerr << dtm2020::FormatError(model.error()) << '\n';
+    return 1;
+  }
 
-Both use:
-- `Result<T, Error>` return style
-- shared `Outputs` structure
-- structured `Error` payload (`code/message/detail/location`)
+  // Example observations, newest first. Entry i is ap60 at t minus i hours.
+  const std::array<double, 24> hourly{
+      18, 12, 9, 15, 15, 8, 9, 10, 7, 6, 8, 10,
+      9,  8,  5,  7,  9, 8, 7,  4, 6, 8, 7,  6};
+  auto history = dtm2020::Ap60History::from_hourly(hourly);
+  if (!history) {
+    std::cerr << dtm2020::FormatError(history.error()) << '\n';
+    return 2;
+  }
+  const auto sample = model->evaluate({
+      .altitude_km = 400, .latitude_deg = 45, .longitude_deg = -75,
+      .local_solar_time_hours = 12, .day_of_year = 100,
+      .f30_previous_day = 120, .f30_average = 115, .ap60 = *history});
+  if (!sample) {
+    std::cerr << dtm2020::FormatError(sample.error()) << '\n';
+    return 3;
+  }
+  std::cout << sample->mass_density_kg_m3() << " kg/m^3\n";
+}
+```
 
-## 2) Core evaluator path
+The builder checks every observation, averages the supplied 24 samples and computes four three-hour means. The model converts ap60 to Hp internally. If you have precomputed aggregates, set the ten named members of [Ap60History](../include/dtm2020/input.hpp) directly. Default query fields use NaN so an omitted driver fails validation. Explicit zero activity is valid.
 
-Operational implementation:
-- file: `src/dtm2020_operational.cpp`
-- core function path: `Gldtm(...)` / operational `dtm3` logic
+## Migration from the original interface
 
-Research implementation:
-- file: `src/dtm2020_research.cpp`
-- core function path: `GldtmHp(...)` / research `dtm5` logic
+Rebuild consumers with C++23. Existing source using the operational or research headers can continue to use `LoadFromFile`, `Evaluate`, `Result<T, Error>` and `Outputs`. The modern interface is available in `<dtm2020/dtm2020.hpp>`.
 
-## 3) Geomagnetic handling
+| Existing call or value | Modern equivalent | Meaning |
+|---|---|---|
+| `Dtm2020Operational::LoadFromFile` | `OperationalModel::load` | Optional second argument controls the MCM transition |
+| `Dtm2020Research::LoadFromFile` | `ResearchModel::load` | Requires the research table |
+| `Evaluate(inputs)` | `evaluate(query)` | Returns `std::expected<Sample, Error>` |
+| `local_time_h` | `local_solar_time_hours` | Local solar time in hours |
+| `f107`, `f107m` | `f107_previous_day`, `f107_average` | Daily lagged flux and trailing 81-day mean |
+| `f30`, `f30m` | `f30_previous_day`, `f30_average` | Same timing, rescaled F30 |
+| `ap60[10]` | `Ap60History` | Use the named values or the checked builder |
+| `density_g_cm3 * 1000` | `mass_density_kg_m3()` | Apply the conversion only once |
+| `d_o_g_cm3 * 1000` | `partial_density_kg_m3(Species::AtomicOxygen)` | Optional SI mass density, empty for unknown species |
+| `mean_mol_mass_g` | `mean_relative_mass()` | Dimensionless ratio. Use `mean_particle_mass_kg()` for mass |
+| `DensityUncertaintyPercent` | `density_uncertainty_percent` | Operational only. Checked API rejects a negative or nonfinite estimate |
 
-Operational path:
-- computes geomagnetic terms using fixed constants (`cpmg`, `spmg`, `xlmg`)
-- derives `p10mg/p20mg/p40mg` in that frame
+`Sample::legacy()` returns an `Outputs` copy for callers that still use CGS. No model call changes the application's logger. Inspect `error().code` for control flow and use `FormatError` for single-line diagnostics. Optional logging helpers live in `<dtm2020/logging.hpp>`.
 
-Research path:
-- computes geomagnetic coordinates via `Geogm(...)`
-- derives additional geomagnetic Legendre terms (`p11mg`, `p22mg`, `p31mg`, etc.)
-
-## 4) Activity-index preprocessing
-
-Operational:
-- directly uses 3h-delayed and 24h-mean Kp-style inputs
-
-Research:
-- derives Kp-like values from `ap60` using `BintOpenEnded(...)`
-- builds a richer `akp` vector with latitude-dependent blending
-
-## 5) Low-altitude compatibility behavior
-
-Operational only:
-- `Options::emulate_mcm_transition`
-- applies selected `az2` attenuation in the 120-150 km band for MCM compatibility
-
-Research:
-- no equivalent transition toggle/path
-
-## 6) Coefficient loading behavior
-
-Operational loader:
-- tokenized parsing with Fortran `D`/`d` exponent normalization
-
-Research loader:
-- supports both tokenized rows and fixed-width Fortran row format
-
-## 7) Validation coverage
-
-Operational tests:
-- `dtm2020_operational_smoke`
-- `dtm2020_operational_golden`
-- `dtm2020_operational_numerical_regression`
-- `dtm2020_operational_perf_benchmark`
-
-Research tests:
-- `dtm2020_research_smoke`
-- `dtm2020_research_benchmark`
-- `dtm2020_research_perf_benchmark`
-
-## 8) Performance notes
-
-Operational and research both have profile benchmark scripts:
-- `tools/profile_operational.sh`
-- `tools/profile_research.sh`
-
-Current baseline and optimization deltas are tracked in:
-- `docs/perf_baseline.md`
+The high-activity research correction and tighter validation affect both interfaces. Review the [change log](../CHANGELOG.md) before updating stored baselines.

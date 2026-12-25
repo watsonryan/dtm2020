@@ -1,71 +1,20 @@
-// Author: Watson
-// Purpose: Smoke test for research-model evaluation path.
-
+/**
+ * @file research_smoke_test.cpp
+ * @brief Exercise legacy research evaluation with synthetic F30 and ap60 data.
+ * @author Watson
+ */
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <iomanip>
 
 #include "dtm2020/dtm2020_research.hpp"
 
-namespace {
-
-bool WriteSyntheticCoeffFile(const std::filesystem::path& file_path) {
-  std::ofstream out(file_path);
-  if (!out.is_open()) {
-    return false;
-  }
-
-  out << "Synthetic DTM research coefficients for smoke test\n";
-  out << "96\n";
-
-  for (int i = 1; i <= 96; ++i) {
-    float tt = 0.0F;
-    float h = 0.0F;
-    float he = 0.0F;
-    float o = 0.0F;
-    float az2 = 0.0F;
-    float o2 = 0.0F;
-    float az = 0.0F;
-    float t0 = 0.0F;
-    float tp = 0.0F;
-
-    if (i == 1) {
-      tt = 1000.0F;
-      h = 2.0e11F;
-      he = 1.0e11F;
-      o = 3.0e11F;
-      az2 = 5.0e10F;
-      o2 = 4.0e10F;
-      az = 2.0e10F;
-      t0 = 500.0F;
-      tp = 100.0F;
-    }
-
-    out << std::setw(4) << i << " " << std::uppercase << std::scientific << std::setprecision(6)
-        << tt << " " << 0.0F << " "
-        << h << " " << 0.0F << " "
-        << he << " " << 0.0F << " "
-        << o << " " << 0.0F << " "
-        << az2 << " " << 0.0F << " "
-        << o2 << " " << 0.0F << " "
-        << az << " " << 0.0F << " "
-        << t0 << " " << 0.0F << " "
-        << tp << " " << 0.0F << "\n";
-  }
-
-  return true;
-}
-
-}  // namespace
-
+/// @brief Check finite outputs, hydrogen response to strong activity and rejection of bad inputs.
+/// @return Zero if all checks for the enabled research model pass.
 int main() {
 #ifdef DTM2020_ENABLE_RESEARCH
-  const auto coeff_file = std::filesystem::temp_directory_path() / "dtm2020_coeff_research_smoke.dat";
-  if (!WriteSyntheticCoeffFile(coeff_file)) {
-    return EXIT_FAILURE;
-  }
+  const auto coeff_file =
+      std::filesystem::path(DTM2020_SOURCE_DIR) / "testdata/research_synthetic_coeff.dat";
 
   auto model = dtm2020::Dtm2020Research::LoadFromFile(coeff_file);
   if (!model) {
@@ -92,6 +41,25 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  // With uniform histories, ap60 of 294 and 388 map to Hp of 9 and 10.
+  // H is the fourth call after exospheric temperature, T120 and its slope.
+  in.ap60.fill(294);
+  const auto base = model.value().Evaluate(in);
+  in.ap60.fill(388);
+  const auto damped = model.value().Evaluate(in);
+  if (!base || !damped)
+    return EXIT_FAILURE;
+  const auto ratio = damped.value().d_h_g_cm3 / base.value().d_h_g_cm3;
+  if (!(std::abs(ratio - std::exp(0.1 / 625.0)) < 1e-6))
+    return EXIT_FAILURE;
+
+  in.ap60[9] = 658;
+  if (model.value().Evaluate(in))
+    return EXIT_FAILURE;
+  in.ap60[9] = 0;
+  in.f30 = 1e12;
+  if (model.value().Evaluate(in))
+    return EXIT_FAILURE;
   return EXIT_SUCCESS;
 #else
   return EXIT_SUCCESS;

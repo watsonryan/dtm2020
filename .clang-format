@@ -1,0 +1,8 @@
+## @file .clang-format
+# @brief Format the DTM2020 C++ sources and public headers.
+# @author Watson
+
+BasedOnStyle: LLVM
+IndentWidth: 2
+ColumnLimit: 100
+PointerAlignment: Left

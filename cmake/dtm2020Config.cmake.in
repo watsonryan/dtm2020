@@ -1,5 +1,10 @@
+## @file dtm2020Config.cmake.in
+# @brief Import the installed DTM2020 target and advertise the available components.
+# @author Watson
+
 @PACKAGE_INIT@
 
-include(CMakeFindDependencyMacro)
+set(dtm2020_research_FOUND @DTM2020_ENABLE_RESEARCH@)
 
 include("${CMAKE_CURRENT_LIST_DIR}/dtm2020Targets.cmake")
+check_required_components(dtm2020)
