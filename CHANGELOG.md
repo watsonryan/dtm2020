@@ -4,6 +4,8 @@
 
 ### Upgrade notes
 
+- Request dtm2020 0.2 and rebuild dependents. The 0.1 CMake package predates the binary interface change.
+
 - Both model variants, their coefficients, vertical profiles and the operational uncertainty calculation now use double precision throughout. Rebuild downstream binaries because coefficient storage and uncertainty function signatures changed. Recheck saved research results near integer latitude bins. The [validation guide](docs/validation.md) reports the measured differences against single-precision SWAMI.
 
 - The CMake target now requires C++23 and a standard library with `std::expected`. Rebuild downstream applications. The original operational and research source interfaces and CGS output fields remain available. See the [migration guide](docs/operational_vs_research.md).

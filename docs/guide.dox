@@ -22,7 +22,7 @@
  * @section integrate Link the installed library
  *
  * @code{.cmake}
- * find_package(dtm2020 CONFIG REQUIRED)
+ * find_package(dtm2020 0.2 CONFIG REQUIRED)
  * target_link_libraries(my_application PRIVATE dtm2020::dtm2020)
  * @endcode
  *

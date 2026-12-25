@@ -76,11 +76,11 @@ cmake --install build/release --prefix "$PWD/build/prefix"
 Configure your project with `-DCMAKE_PREFIX_PATH=/absolute/path/to/build/prefix`. Link the imported target to inherit the language requirement, include path and enabled features.
 
 ```cmake
-find_package(dtm2020 CONFIG REQUIRED)
+find_package(dtm2020 0.2 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE dtm2020::dtm2020)
 ```
 
-If your application requires the research model, use `find_package(dtm2020 CONFIG REQUIRED COMPONENTS research)`. For a vendored checkout, `add_subdirectory(external/dtm2020)` defines the same target. Embedded builds default to library only. Neither option installs coefficient tables.
+If your application requires the research model, use `find_package(dtm2020 0.2 CONFIG REQUIRED COMPONENTS research)`. For a vendored checkout, `add_subdirectory(external/dtm2020)` defines the same target. Embedded builds default to library only. Neither option installs coefficient tables.
 
 ## API reference
 
