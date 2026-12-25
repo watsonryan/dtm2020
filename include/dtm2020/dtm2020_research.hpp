@@ -43,14 +43,14 @@ struct ResearchInputs {
  * @brief Research DTM2020 evaluator for the F30/Hp60 driver path.
  */
 class Dtm2020Research {
- public:
+public:
   /**
    * @brief Load research coefficients from a file.
    * @param coeff_file Path to the DTM2020 research coefficient file.
    * @return Loaded model on success, or an Error on failure.
    */
-  [[nodiscard]] static Result<Dtm2020Research, Error> LoadFromFile(
-      const std::filesystem::path& coeff_file);
+  [[nodiscard]] static Result<Dtm2020Research, Error>
+  LoadFromFile(const std::filesystem::path& coeff_file);
 
   /**
    * @brief Evaluate the research model for one geophysical state vector.
@@ -65,19 +65,19 @@ class Dtm2020Research {
    * Element zero is unused. Entries beyond the declared row count are zero-filled.
    */
   struct Coefficients {
-    static constexpr int kNlatm = 96;    ///< Maximum number of coefficient records.
-    std::array<float, kNlatm + 1> tt{};  ///< Exospheric temperature.
-    std::array<float, kNlatm + 1> h{};   ///< Atomic hydrogen.
-    std::array<float, kNlatm + 1> he{};  ///< Helium.
-    std::array<float, kNlatm + 1> o{};   ///< Atomic oxygen.
-    std::array<float, kNlatm + 1> az2{}; ///< Molecular nitrogen.
-    std::array<float, kNlatm + 1> o2{};  ///< Molecular oxygen.
-    std::array<float, kNlatm + 1> az{};  ///< Atomic nitrogen.
-    std::array<float, kNlatm + 1> t0{};  ///< Temperature at 120 km.
-    std::array<float, kNlatm + 1> tp{};  ///< Vertical temperature gradient at 120 km.
+    static constexpr int kNlatm = 96;     ///< Maximum number of coefficient records.
+    std::array<double, kNlatm + 1> tt{};  ///< Exospheric temperature.
+    std::array<double, kNlatm + 1> h{};   ///< Atomic hydrogen.
+    std::array<double, kNlatm + 1> he{};  ///< Helium.
+    std::array<double, kNlatm + 1> o{};   ///< Atomic oxygen.
+    std::array<double, kNlatm + 1> az2{}; ///< Molecular nitrogen.
+    std::array<double, kNlatm + 1> o2{};  ///< Molecular oxygen.
+    std::array<double, kNlatm + 1> az{};  ///< Atomic nitrogen.
+    std::array<double, kNlatm + 1> t0{};  ///< Temperature at 120 km.
+    std::array<double, kNlatm + 1> tp{};  ///< Vertical temperature gradient at 120 km.
   };
 
- private:
+private:
   /// @brief Share the legacy evaluation path with the checked research API.
   friend class ResearchModel;
 
@@ -97,4 +97,4 @@ class Dtm2020Research {
   Coefficients coeffs_{}; ///< Model coefficients retained for subsequent evaluations.
 };
 
-}  // namespace dtm2020
+} // namespace dtm2020

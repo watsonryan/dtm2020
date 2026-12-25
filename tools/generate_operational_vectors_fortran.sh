@@ -114,7 +114,7 @@ program vecgen
 end program vecgen
 F90
 
-"${FC:-gfortran}" -std=legacy -O0 -ffp-contract=off -fcheck=bounds -ffree-line-length-none \
+"${FC:-gfortran}" -std=legacy -fdefault-real-8 -fdefault-double-8 -O0 -ffp-contract=off -fcheck=bounds -ffree-line-length-none \
   "$work/driver.f90" "$REF_OPERATIONAL_F90" -o "$work/vecgen"
 "$work/vecgen" "$REF_COEFF_FILE" "$work/vectors.csv"
 if [[ "$(wc -l < "$work/vectors.csv")" -ne 37 ]]; then

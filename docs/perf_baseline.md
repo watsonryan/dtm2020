@@ -11,7 +11,7 @@ build/bench/dtm2020_workloads research /path/to/DTM_2020_F30_ap60.dat
 
 The [benchmark](../benchmarks/workloads.cpp) uses the [reference tables](../validation/reference.json). It samples 256 heights from 121 through 886 km at 3 km intervals. Each timed block performs 120 sweeps. Every mode has one warm-up sweep and 11 timed blocks. The profile cost includes one preparation per sweep. File I/O, model loading and vector allocation are outside the timed loops. The executable fails on an evaluation error, inconsistent repeats or different sums of SI density across modes.
 
-## Local measurements
+## Historical single-precision measurements
 
 Apple M4, macOS arm64, AppleClang 17, CMake Release, strict floating point, single-threaded, 2026-12-25. Values are median nanoseconds per evaluated height across three runs. Each run reports the median of its 11 blocks. Parentheses show the range of those three medians.
 

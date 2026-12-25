@@ -14,7 +14,7 @@ Every input must be finite. Modern queries initialize missing fields to NaN. The
 
 ## Weather at evaluation time t
 
-Follow the [SWAMI DTM2020 implementation instructions](https://github.com/swami-h2020-eu/mcm/blob/a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0/docs/dtm2020.rst). The instantaneous solar flux is interpolated at **t − 24 h**. Interpolate the 81-day mean at **t**. Both flux inputs must be positive after conversion to model precision.
+Follow the [SWAMI DTM2020 implementation instructions](https://github.com/swami-h2020-eu/mcm/blob/a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0/docs/dtm2020.rst). The instantaneous solar flux is interpolated at **t − 24 h**. Interpolate the 81-day mean at **t**. Both flux inputs must be positive. The input checks retain the original driver's range for altitude and flux. All calculations use the supplied double values directly.
 
 - **Operational** uses daily F10.7 and its trailing 81-day mean, Kp at **t − 3 h**, and mean Kp over the preceding 24 h. Kp must be in [0, 9]. Interpolate the three-hour ap series before converting back to Kp. A current Kp slot or a calendar-day summary can produce different densities. See the [adapter audit](astroforces.md).
 - **Research** uses daily and mean F30 rescaled to the F10.7 scale before evaluation. Follow the upstream decimal-year regression. Each ap60 entry must be in [0, 657]. The library performs the conversion to Hp internally.
@@ -36,6 +36,6 @@ The first line is a nonblank title. The second declares 1 to 96 rows, optionally
 
 ## Outputs
 
-Temperatures are in kelvin. `Sample` reports total and partial mass densities in kg/m³. The six species are H, He, O, N₂, O₂ and N. Their sum can differ slightly from total density because of binary32 rounding. `Outputs` in the original interface reports g/cm³. Multiply by 1,000 exactly once for SI.
+Temperatures are in kelvin. `Sample` reports total and partial mass densities in kg/m³. The six species are H, He, O, N₂, O₂ and N. Their sum can differ slightly from total density because of floating-point rounding during summation and unit conversion. `Outputs` in the original interface reports g/cm³. Multiply by 1,000 exactly once for SI.
 
 The legacy `mean_mol_mass_g` field holds the dimensionless ratio of mass density to number density times the model hydrogen mass, computed as ρ / (n × mₕ). Use `mean_relative_mass()` for that ratio and `mean_particle_mass_kg()` for its product with 1.6606 × 10⁻²⁷ kg. See [numerical conventions](numerical_fidelity.md) for the raw and checked uncertainty calculations.

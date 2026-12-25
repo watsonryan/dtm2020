@@ -14,7 +14,9 @@
 #include "dtm2020/result.hpp"
 
 namespace dtm2020 {
-namespace detail { struct ProfileData; }
+namespace detail {
+struct ProfileData;
+}
 
 /**
  * @brief Inputs for the operational DTM2020 model (F10.7/Kp forcing).
@@ -44,7 +46,7 @@ struct OperationalInputs {
  * @brief Operational DTM2020 evaluator backed by a parsed coefficient table.
  */
 class Dtm2020Operational {
- public:
+public:
   /**
    * @brief Loader options that control behavioral compatibility.
    */
@@ -58,8 +60,8 @@ class Dtm2020Operational {
    * @param coeff_file Path to the DTM2020 operational coefficient file.
    * @return Loaded model on success, or an Error on failure.
    */
-  [[nodiscard]] static Result<Dtm2020Operational, Error> LoadFromFile(
-      const std::filesystem::path& coeff_file);
+  [[nodiscard]] static Result<Dtm2020Operational, Error>
+  LoadFromFile(const std::filesystem::path& coeff_file);
 
   /**
    * @brief Load operational coefficients from a file with explicit options.
@@ -67,9 +69,8 @@ class Dtm2020Operational {
    * @param options Loader/runtime compatibility options.
    * @return Loaded model on success, or an Error on failure.
    */
-  [[nodiscard]] static Result<Dtm2020Operational, Error> LoadFromFile(
-      const std::filesystem::path& coeff_file,
-      Options options);
+  [[nodiscard]] static Result<Dtm2020Operational, Error>
+  LoadFromFile(const std::filesystem::path& coeff_file, Options options);
 
   /**
    * @brief Evaluate the model for one geophysical state vector.
@@ -85,7 +86,7 @@ class Dtm2020Operational {
    *       for domain checks and rejection of negative estimates.
    * @return Raw empirical estimate. Check for negative or nonfinite values before use.
    */
-  float DensityUncertaintyPercent(const OperationalInputs& in) const;
+  double DensityUncertaintyPercent(const OperationalInputs& in) const;
 
   /**
    * @brief Coefficient series indexed from one to match the Fortran table.
@@ -93,19 +94,19 @@ class Dtm2020Operational {
    * Element zero is unused. Entries beyond the declared row count are zero-filled.
    */
   struct Coefficients {
-    static constexpr int kNlatm = 96;    ///< Maximum number of coefficient records.
-    std::array<float, kNlatm + 1> tt{};  ///< Exospheric temperature.
-    std::array<float, kNlatm + 1> h{};   ///< Atomic hydrogen.
-    std::array<float, kNlatm + 1> he{};  ///< Helium.
-    std::array<float, kNlatm + 1> o{};   ///< Atomic oxygen.
-    std::array<float, kNlatm + 1> az2{}; ///< Molecular nitrogen.
-    std::array<float, kNlatm + 1> o2{};  ///< Molecular oxygen.
-    std::array<float, kNlatm + 1> az{};  ///< Atomic nitrogen.
-    std::array<float, kNlatm + 1> t0{};  ///< Temperature at 120 km.
-    std::array<float, kNlatm + 1> tp{};  ///< Vertical temperature gradient at 120 km.
+    static constexpr int kNlatm = 96;     ///< Maximum number of coefficient records.
+    std::array<double, kNlatm + 1> tt{};  ///< Exospheric temperature.
+    std::array<double, kNlatm + 1> h{};   ///< Atomic hydrogen.
+    std::array<double, kNlatm + 1> he{};  ///< Helium.
+    std::array<double, kNlatm + 1> o{};   ///< Atomic oxygen.
+    std::array<double, kNlatm + 1> az2{}; ///< Molecular nitrogen.
+    std::array<double, kNlatm + 1> o2{};  ///< Molecular oxygen.
+    std::array<double, kNlatm + 1> az{};  ///< Atomic nitrogen.
+    std::array<double, kNlatm + 1> t0{};  ///< Temperature at 120 km.
+    std::array<double, kNlatm + 1> tp{};  ///< Vertical temperature gradient at 120 km.
   };
 
- private:
+private:
   /// @brief Share the legacy evaluation path with the checked operational API.
   friend class OperationalModel;
   /**
@@ -121,7 +122,8 @@ class Dtm2020Operational {
    * @param[out] profile Optional profile storage. Pass null for a scalar-only evaluation.
    * @return CGS outputs or a validation or numerical error. Use the profile only on success.
    */
-  Result<Outputs, Error> EvaluateImpl(const OperationalInputs& in, detail::ProfileData* profile) const;
+  Result<Outputs, Error> EvaluateImpl(const OperationalInputs& in,
+                                      detail::ProfileData* profile) const;
 
   /**
    * @brief Construct an operational evaluator from the validated table.
@@ -135,4 +137,4 @@ class Dtm2020Operational {
   Options options_{};     ///< Low-altitude compatibility policy.
 };
 
-}  // namespace dtm2020
+} // namespace dtm2020

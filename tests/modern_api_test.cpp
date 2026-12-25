@@ -50,12 +50,58 @@ auto Fields(const Outputs& v) {
                     v.d_o2_g_cm3,    v.d_n_g_cm3};
 }
 
+/// @brief Check the density derivative against the closed-form vertical law of both fixtures.
+/// @tparam Model Operational or research evaluator.
+/// @tparam Query Corresponding model input type.
+/// @param model A model loaded from its bundled synthetic table.
+/// @param q Fixed location and activity, with height varied by this check.
+template <class Model, class Query> void CheckGradient(const Model& model, const Query& q) {
+  // Both fixtures have T∞ = 1000 K, T120 = 500 K and T'120 = 100 K/km.
+  // Above the N2 transition the boundary abundances are independent of altitude.
+  constexpr double radius = 6356.77;
+  constexpr double sigma = 100. / (1000. - 500.);
+  constexpr double ratio = radius / (radius + 120.);
+  constexpr double gamma = 980.665 * ratio * ratio / (sigma * 831.4 * 1000.);
+  constexpr std::array masses{1, 4, 16, 28, 32, 14};
+  constexpr std::array diffusion{-0.4, -0.38, 0., 0., 0., 0.};
+  const auto profile = model.prepare_profile(q);
+  Check(profile.has_value());
+  for (double z : {160., 400., 800.}) {
+    const auto center = profile->evaluate(z);
+    Check(center.has_value());
+    const double scale = (radius + 120.) / (radius + z);
+    const double t = 1000. - 500. * std::exp(-sigma * (z - 120.) * scale);
+    const auto values = Fields(center->legacy());
+    double expected = 0.;
+    for (std::size_t i = 0; i < masses.size(); ++i) {
+      const double g = gamma * masses[i];
+      // Differentiate each species' logarithmic density, then sum the mass derivatives.
+      expected -=
+          values[4 + i] * sigma * scale * scale * (g + (1. + diffusion[i] + g) * (1000. - t) / t);
+    }
+    const auto density = [&](double altitude) {
+      auto query = q;
+      query.altitude_km = altitude;
+      const auto sample = model.evaluate(query);
+      const auto cached = profile->evaluate(altitude);
+      Check(sample && cached && Fields(sample->legacy()) == Fields(cached->legacy()));
+      return sample->legacy().density_g_cm3;
+    };
+    const auto slope = [&](double h) { return (density(z + h) - density(z - h)) / (2. * h); };
+    for (double step : {0.064, 0.016}) {
+      const double estimate = (4. * slope(step / 2.) - slope(step)) / 3.;
+      Check(std::abs(estimate / expected - 1.) < 2e-9);
+    }
+  }
+}
+
 /// @brief Check SI conversions, batch failure indices, concurrent reads and move semantics.
 /// @tparam Model Checked operational or research model.
 /// @tparam Query Query type paired with the model.
 /// @param model Model copy to exercise and move from.
 /// @param q Valid starting query for scalar, batch and profile comparisons.
 template <class Model, class Query> void Exercise(Model model, Query q) {
+  CheckGradient(model, q);
   Check(!model.evaluate({}));
   Check(!model.prepare_profile({}));
   auto one = model.evaluate(q);
@@ -72,7 +118,7 @@ template <class Model, class Query> void Exercise(Model model, Query q) {
     Check(value && *value == Fields(raw)[i + 4] * 1000 && *value >= 0);
     total += *value;
   }
-  Check(std::abs(total / one->mass_density_kg_m3() - 1) < 1e-6);
+  Check(std::abs(total / one->mass_density_kg_m3() - 1) < 2e-15);
   auto wrapped = q;
   wrapped.longitude_deg += 360;
   wrapped.local_solar_time_hours -= 24;

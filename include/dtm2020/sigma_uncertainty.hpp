@@ -18,11 +18,7 @@ namespace dtm2020 {
  * @return Raw percentage. The empirical fit can yield a negative estimate.
  * @see OperationalModel::density_uncertainty_percent for the checked estimate.
  */
-float SigmaFunctionPercent(float latitude_deg,
-                           float local_time_h,
-                           float day_of_year,
-                           float altitude_km,
-                           float f107m,
-                           float kp_delayed_3h);
+double SigmaFunctionPercent(double latitude_deg, double local_time_h, double day_of_year,
+                            double altitude_km, double f107m, double kp_delayed_3h);
 
-}  // namespace dtm2020
+} // namespace dtm2020

@@ -72,6 +72,19 @@ bool Check(const std::string& tag, const std::string& wrong_title, const Inputs&
     return false;
   }
 
+  // A change smaller than one binary32 unit in the constant temperature
+  // coefficient should survive both parsing and the harmonic evaluation.
+  auto precise_row = row;
+  precise_row.replace(precise_row.find("1D3"), 3, "1000.000001");
+  const auto precise = load(header + precise_row);
+  if (!precise)
+    return false;
+  const auto result = precise.value().Evaluate(query);
+  if (!result || result.value().exospheric_temp_k != 1000.000001) {
+    std::cerr << tag << " lost the temperature coefficient's low digits\n";
+    return false;
+  }
+
   // The negative values touch both the index and the preceding uncertainty field.
   const std::string fixed_header = "custom\r\n  2  9 TT H HE O N2 O2 N T0 TP\r\n";
   const auto first = FixedRow(1, {1000, 2, 3, 4, 5, 6, 0, 500, 100});
@@ -110,7 +123,7 @@ bool Check(const std::string& tag, const std::string& wrong_title, const Inputs&
        {"", "0", "-1", "97", "1x", "1 8", "1 junk", "1 9 TT H", "1 9 TT H HE O O2 N2 N T0 TP"}) {
     expect_error("bad header", "custom\n" + std::string(bad) + "\n" + row);
   }
-  for (const auto* bad : {"1junk", "nan", "inf", "1D", "1e100", "1e-100", "1,25"}) {
+  for (const auto* bad : {"1junk", "nan", "inf", "1D", "1e400", "1e-400", "1,25"}) {
     auto text = row;
     text.replace(text.find("1D3"), 3, bad);
     expect_error(bad, header + text);

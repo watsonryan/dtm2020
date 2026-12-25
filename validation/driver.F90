@@ -1,5 +1,5 @@
 !> @file driver.F90
-!! @brief Run the single-precision MCM or standalone DTM2020 reference routines.
+!! @brief Run the double-precision MCM or standalone DTM2020 reference routines.
 !! @author Watson
 
 !> @brief Evaluate one input record per line using the table in the first command argument.

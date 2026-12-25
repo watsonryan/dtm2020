@@ -70,8 +70,8 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  if (!AlmostEqual(out1.value().temperature_k, out2.value().temperature_k, 1e-5) ||
-      !AlmostEqual(out1.value().density_g_cm3, out2.value().density_g_cm3, 1e-18)) {
+  if (out1.value().temperature_k != out2.value().temperature_k ||
+      out1.value().density_g_cm3 != out2.value().density_g_cm3) {
     return EXIT_FAILURE;
   }
 
@@ -115,8 +115,8 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  const float sigma = model.value().DensityUncertaintyPercent(base);
-  if (!(std::isfinite(sigma) && sigma > 0.0F)) {
+  const double sigma = model.value().DensityUncertaintyPercent(base);
+  if (!(std::isfinite(sigma) && sigma > 0.0)) {
     return EXIT_FAILURE;
   }
 

@@ -26,7 +26,7 @@ namespace dtm2020::detail {
 inline constexpr std::array<std::string_view, 9> kColumnNames{"TT", "H", "HE", "O", "N2",
                                                               "O2", "N", "T0", "TP"};
 /** @brief Coefficients at one series index, in the order given by kColumnNames. */
-using Row = std::array<float, kColumnNames.size()>;
+using Row = std::array<double, kColumnNames.size()>;
 
 /**
  * @brief Read a complete numeric field using a locale-independent decimal point.
@@ -99,7 +99,7 @@ inline bool ParseFixed(const std::string& text, int& index, Row& row) {
       !ParseNumber(text.substr(0, 4), index))
     return false;
   for (std::size_t i = 0; i < row.size(); ++i) {
-    float uncertainty;
+    double uncertainty;
     const auto pos = 4 + 22 * i;
     if (!ParseNumber(text.substr(pos, 13), row[i]) ||
         !ParseNumber(text.substr(pos + 13, 9), uncertainty))
@@ -125,8 +125,8 @@ inline bool ParseRow(std::string text, int& index, Row& row) {
   std::string token;
   if (!(fields >> token) || !ParseNumber(token, index))
     return false;
-  for (float& value : row) {
-    float uncertainty;
+  for (double& value : row) {
+    double uncertainty;
     if (!(fields >> token) || !ParseNumber(token, value) || !(fields >> token) ||
         !ParseNumber(token, uncertainty))
       return false;

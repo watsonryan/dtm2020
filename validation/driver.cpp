@@ -66,12 +66,11 @@ dtm2020::ResearchQuery read_drivers(std::istream& in, dtm2020::ResearchInputs& q
 /**
  * @brief Compare history packing against the independently computed Python values.
  * @param[in,out] in Record containing 24 hourly ap60 samples, most recent first.
- * @param[in] q Legacy input carrying the ten reference slots.
+ * @param[in,out] q Reference slots, replaced with the verified C++ packing on success.
  * @param[in,out] query Typed query that receives the C++ history on success.
  * @return True if the individual samples match exactly and the means agree within roundoff.
  */
-bool check_hourly(std::istream& in, const dtm2020::ResearchInputs& q,
-                  dtm2020::ResearchQuery& query) {
+bool check_hourly(std::istream& in, dtm2020::ResearchInputs& q, dtm2020::ResearchQuery& query) {
   std::array<double, 24> hourly{};
   for (auto& ap : hourly)
     if (!(in >> ap))
@@ -87,6 +86,8 @@ bool check_hourly(std::istream& in, const dtm2020::ResearchInputs& q,
     if (!(std::abs(packed[i] - q.ap60[i]) <= tolerance))
       return false;
   }
+  // Exact C++ interface comparisons require identical inputs. Fortran retains the Python means.
+  q.ap60 = packed;
   query.ap60 = *history;
   return true;
 }

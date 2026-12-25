@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
   // First sample from the bundled synthetic regression vectors.
   const dtm2020::OperationalInputs input{121., -90., -360., 0., 1., 70., 70., 0., 0.};
   const auto out = model.value().Evaluate(input);
-  if (!out || !(std::abs(out.value().mass_density_kg_m3() / 1.1342920526458133e-8 - 1.) < 1e-5))
+  if (!out || !(std::abs(out.value().mass_density_kg_m3() / 1.1342920578577805e-8 - 1.) < 1e-11))
     return 3;
 
 #ifdef DTM2020_ENABLE_RESEARCH

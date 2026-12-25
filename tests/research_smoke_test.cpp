@@ -50,7 +50,7 @@ int main() {
   if (!base || !damped)
     return EXIT_FAILURE;
   const auto ratio = damped.value().d_h_g_cm3 / base.value().d_h_g_cm3;
-  if (!(std::abs(ratio - std::exp(0.1 / 625.0)) < 1e-6))
+  if (!(std::abs(ratio - std::exp(0.1 / 625.0)) < 1e-12))
     return EXIT_FAILURE;
 
   in.ap60[9] = 658;

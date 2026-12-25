@@ -13,7 +13,6 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <limits>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -21,14 +20,14 @@
 
 namespace dtm2020::testutil {
 
-/// @brief Select Fortran reference tolerances or the frozen synthetic binary32 baseline.
+/// @brief Select a CSV schema for one of the independent Fortran fixtures.
 enum class VectorSet { kFortran, kSynthetic };
 
 /// @var VectorSet::kFortran
-/// @brief Reference rows from the single-precision Fortran driver.
+/// @brief Reference rows from the double-precision Fortran driver.
 
 /// @var VectorSet::kSynthetic
-/// @brief Frozen C++ rows generated with the bundled synthetic coefficients.
+/// @brief Fortran rows generated with the bundled synthetic coefficients.
 
 /// @brief Associate a CSV column with its corresponding model output.
 struct OutputColumn {
@@ -50,37 +49,18 @@ inline constexpr std::array<OutputColumn, 10> kOutputs{{
     {"d_n_g_cm3", &Outputs::d_n_g_cm3},
 }};
 
-/// @brief Compare one field with a relative tolerance or two binary32 steps.
-/// @param set Reference source that determines the comparison rule.
-/// @param column Field used to select the Fortran temperature tolerance.
+/// @brief Apply the Fortran validation tolerance without a floor for trace densities.
 /// @param actual Value returned by the model.
 /// @param expected Value read from the reference row.
-/// @return True when both values are finite, nonnegative and within tolerance.
-inline bool Matches(VectorSet set, OutputColumn column, double actual, double expected) {
-  constexpr auto max_float = std::numeric_limits<float>::max();
-  if (!std::isfinite(actual) || actual < 0 || actual > max_float || !std::isfinite(expected) ||
-      expected < 0 || expected > max_float)
-    return false;
-  const double diff = std::abs(actual - expected);
-  if (set == VectorSet::kFortran) {
-    const bool temperature =
-        column.value == &Outputs::temperature_k || column.value == &Outputs::exospheric_temp_k;
-    // A fixed density floor can hide large relative errors at high altitudes.
-    return diff <= (temperature ? 1e-5 : 1e-6) * std::abs(expected);
-  }
-
-  // The frozen CSV preserves each binary32 output. The same input on macOS
-  // and Linux (glibc) differs by at most two steps, including tiny densities.
-  const auto target = static_cast<float>(actual);
-  const auto baseline = static_cast<float>(expected);
-  if (static_cast<double>(baseline) != expected)
-    return false;
-  return actual == std::nextafter(std::nextafter(baseline, target), target);
+/// @return True for finite, nonnegative values within tolerance, requiring exact reference zeros.
+inline bool Matches(double actual, double expected) {
+  return std::isfinite(actual) && actual >= 0 && std::isfinite(expected) && expected >= 0 &&
+         std::abs(actual - expected) <= 1e-11 * expected;
 }
 
 /// @brief Validate the CSV schema and row count, then compare available model results.
 /// @param path CSV file containing nine input and ten output columns.
-/// @param set Fixture type specifying the header, row count and numerical tolerances.
+/// @param set Fixture type specifying the header and row count.
 /// @param model Loaded operational model, or null to check only the fixture structure and values.
 /// @return True if the file is well formed and every requested comparison passes.
 inline bool CheckVectors(const std::filesystem::path& path, VectorSet set,
@@ -134,7 +114,7 @@ inline bool CheckVectors(const std::filesystem::path& path, VectorSet set,
       const auto& col = kOutputs[i];
       const double actual = sample.value().*col.value;
       const double expected = values[i + 9];
-      if (!Matches(set, col, actual, expected)) {
+      if (!Matches(actual, expected)) {
         std::cerr << path << " line " << count + 1 << " " << col.name << std::setprecision(17)
                   << " expected " << expected << ", got " << actual << '\n';
         return false;

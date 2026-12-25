@@ -29,9 +29,9 @@ bool CheckField(const dtm2020::ResearchInputs& query, const char* field, double 
                 double expected, double tolerance) {
   if (std::isfinite(actual) && std::abs(actual - expected) <= tolerance)
     return true;
-  std::cerr << std::setprecision(17) << "Research sample at " << query.altitude_km << " km, F30 "
-            << query.f30 << ", " << field << " expected " << expected << ", got " << actual
-            << ", absolute tolerance " << tolerance << '\n';
+  std::cerr << std::setprecision(17) << "Research sample at " << query.altitude_km << " km, lat "
+            << query.latitude_deg << ", F30 " << query.f30 << ", " << field << " expected "
+            << expected << ", got " << actual << ", absolute tolerance " << tolerance << '\n';
   return false;
 }
 
@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
     }
   }
 
-  // Single precision dtm5, MCM a488a7c, with ten ap60 inputs.
+  // Double precision dtm5, MCM a488a7c, with ten ap60 inputs.
   // The temperature and species calls share one damped activity vector.
   dtm2020::ResearchInputs storm{400, 0, 0, 12, 180, 120, 120};
   storm.ap60.fill(400);
@@ -124,9 +124,18 @@ int main(int argc, char** argv) {
       return false;
     }
     return CheckField(query, "density_g_cm3", sample.value().density_g_cm3, expected,
-                      1e-5 * expected);
+                      1e-11 * expected);
   };
-  const bool storm_ok = check(storm, 9.643755554593434e-15, "high activity");
-  const bool edge_ok = check(edge, 4.4142672059904633e-17, "latitude bin");
-  return storm_ok && edge_ok ? EXIT_SUCCESS : EXIT_FAILURE;
+  const bool storm_ok = check(storm, 9.643759885585626e-15, "high activity");
+  const bool edge_ok = check(edge, 4.495778542159159e-17, "latitude bin");
+  // Cases 7167, 7177 and 7187 in the promoted dtm5 branch grid. The degree
+  // round trip puts 30 degrees just below the integer bin change.
+  dtm2020::ResearchInputs branch{400, 29.999, 0,   23.999,
+                                 60,  140,    100, {2, 10, 200, 3, 5, 42, 30, 50, 9, 6}};
+  const bool below = check(branch, 1.7322918169892377e-15, "below latitude boundary");
+  branch.latitude_deg = 30.;
+  const bool on = check(branch, 1.7322908089447536e-15, "at latitude boundary");
+  branch.latitude_deg = 30.001;
+  const bool above = check(branch, 1.7832882862312945e-15, "above latitude boundary");
+  return storm_ok && edge_ok && below && on && above ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -33,11 +33,12 @@ fields = (
     'd_h_g_cm3 d_he_g_cm3 d_o_g_cm3 d_n2_g_cm3 d_o2_g_cm3 d_n_g_cm3 sigma_pct'
 ).split()
 ## @brief Largest accepted relative error for each nonzero reference field.
-limit = 1e-5
+limit = 1e-11
 ## @brief GNU Fortran executable selected by the FC environment variable.
 fc = os.environ.get('FC', 'gfortran')
-## @brief Reference build flags that enable bounds checks and disable contraction.
-fort_flags = ['-std=legacy', '-ffp-contract=off', '-O0', '-ffree-line-length-none', '-fcheck=bounds']
+## @brief Use binary64 REAL and DOUBLE PRECISION, check bounds and disable contraction.
+fort_flags = ['-std=legacy', '-fdefault-real-8', '-fdefault-double-8', '-ffp-contract=off',
+              '-O0', '-ffree-line-length-none', '-fcheck=bounds']
 
 
 ## @brief Generate repeatable inputs for the selected reference implementation.
@@ -268,6 +269,44 @@ def version(tool):
     return subprocess.check_output([tool, '--version'], text=True).splitlines()[0]
 
 
+## @brief Regenerate the offline synthetic fixture with the verified MCM executable.
+# @param fort Operational Fortran executable compiled for binary64.
+# @param work Temporary directory for the fixed-width coefficient table.
+# @param output Report directory for the regenerated CSV.
+# @throws ValueError If the table, input grid or frozen reference values disagree.
+def check_synthetic(fort, work, output):
+    data = repository / 'testdata'
+    lines = (data / 'operational_regression_coeff.dat').read_text().splitlines()
+    # The bundled table uses whitespace separators. lecdtm expects I4,9(E13.6,E9.2).
+    table = work / 'synthetic.dat'
+    if int(lines[1]) != len(lines) - 2:
+        raise ValueError('Invalid synthetic coefficient count')
+    with table.open('w') as fp:
+        print(lines[0], file=fp)
+        print(f'{int(lines[1]):4d}', file=fp)
+        for i, line in enumerate(lines[2:], 1):
+            row = list(map(float, line.split()))
+            if len(row) != 19 or row[0] != i:
+                raise ValueError(f'Invalid synthetic coefficient row {i}')
+            pairs = zip(row[1::2], row[2::2])
+            print(f'{i:4d}' + ''.join(f'{x:13.6E}{y:9.2E}' for x, y in pairs), file=fp)
+    with (data / 'operational_regression_vectors.csv').open(newline='') as fp:
+        header, *rows = csv.reader(fp)
+    if len(rows) != 256 or any(len(row) != 19 for row in rows):
+        raise ValueError('Expected 256 synthetic vectors')
+    queries = [('synthetic', list(map(float, row[:9]))) for row in rows]
+    results = evaluate([fort, table], queries, 11)
+    with (output / 'operational_regression_vectors.csv').open('w', newline='') as fp:
+        writer = csv.writer(fp, lineterminator='\n')
+        writer.writerow(header)
+        for row, result in zip(rows, results):
+            writer.writerow([*row[:9], *result[:10]])
+    for i, (row, result) in enumerate(zip(rows, results)):
+        for name, frozen, actual in zip(fields, row[9:], result):
+            if not relative(float(frozen), actual) <= limit:
+                raise ValueError(f'Synthetic vector {i} differs from Fortran for {name}')
+
+
 ## @brief Verify the reference, run all modes and publish the comparison reports.
 # @details Mark the run incomplete before building so a failed attempt invalidates
 # any previous pass. A completed comparison records the status and per-field metrics.
@@ -281,7 +320,9 @@ def run(root, output):
     # A failed rebuild must never leave a previous passing result marked current.
     status.write_text(json.dumps({'passed': False, 'incomplete': True}) + '\n')
     reference = verify_reference(root)
-    sources = [repository / 'CMakeLists.txt', repository / 'testdata/operational_vectors.csv']
+    sources = [repository / 'CMakeLists.txt', repository / 'testdata/operational_vectors.csv',
+               repository / 'testdata/operational_regression_coeff.dat',
+               repository / 'testdata/operational_regression_vectors.csv']
     for sub in ['src', 'include', 'cmake', 'validation']:
         sources += [p for p in (repository / sub).rglob('*') if p.is_file() and output not in p.parents and
                     p.suffix in {'.hpp', '.cpp', '.cmake', '.txt', '.F90', '.py', '.json'}]
@@ -303,6 +344,8 @@ def run(root, output):
         ]
         for mode in ['mcm', 'plain', 'research']:
             fort = compile_fortran(mode, work, root)
+            if mode == 'mcm':
+                check_synthetic(fort, work, output)
             table = 'DTM_2020_F30_ap60.dat' if mode == 'research' else 'DTM_2020_F107_Kp.dat'
             coeff = root / 'data' / table
             # Only the C++ driver needs the 24 original measurements to test from_hourly.

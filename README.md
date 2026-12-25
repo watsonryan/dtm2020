@@ -1,11 +1,13 @@
 # DTM2020 for C++23
 
-Compute thermospheric temperature, total mass density and six species mass densities from location, local solar time, season and space weather. The library is self-contained C++23. It reads an external coefficient table once and supports independent queries, batches and altitude profiles.
+Compute thermospheric temperature, total mass density and six species mass densities from location, local solar time, season and space weather. The self-contained C++23 library uses double precision for both models, including coefficient parsing and prepared profiles. It reads an external coefficient table once and supports independent queries, batches and altitude profiles.
 
 | Model | Coefficient file | Required solar and geomagnetic inputs |
 |---|---|---|
 | `OperationalModel` | `DTM_2020_F107_Kp.dat` | F10.7 at t − 24 h, trailing 81-day F10.7 mean, Kp at t − 3 h and preceding 24-hour mean |
 | `ResearchModel` | `DTM_2020_F30_ap60.dat` | Rescaled F30 at t − 24 h, 81-day mean and hourly ap60 history |
+
+**Upgrading an existing build** — Rebuild every consumer after the precision change. Research users should check [integer latitude bins](docs/numerical_fidelity.md) when comparing stored densities.
 
 **Release status** — The repository carries a [GPL-3.0 notice](LICENSE). Permissions for use and redistribution of the translation, fixtures and external tables under the [upstream terms](THIRD_PARTY_NOTICES.md) need confirmation before release. Obtain authorized tables separately. Synthetic test coefficients have no physical interpretation.
 
